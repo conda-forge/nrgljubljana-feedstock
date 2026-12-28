@@ -5,6 +5,18 @@ if [ "${target_platform:-}" = "linux-aarch64" ] && [ "${blas_impl:-}" != "nvpl" 
   export OPENBLAS_CORETYPE="${OPENBLAS_CORETYPE:-ARMV8}"
 fi
 
+if [ "$(uname)" = "Darwin" ]; then
+  # Hard-linked build tools sometimes look for their libraries in the package cache:
+  # https://github.com/conda-forge/cmake-feedstock/issues/230
+  find "${BUILD_PREFIX}/bin" -type f -links +1 -exec sh -c 'cp -p "$1" "$1.tmp" && mv -f "$1.tmp" "$1"' _ {} \;
+fi
+
+if [ "${target_platform:-}" = "osx-64" ] && [ "${blas_impl:-}" = "mkl" ]; then
+  # With separate MKL libraries, -Wl,-dead_strip_dylibs in LDFLAGS drops mkl_core
+  # and the threading library, and no program can start. mkl_rt loads them itself.
+  export CMAKE_ARGS="${CMAKE_ARGS:-} -DBLA_VENDOR=Intel10_64_dyn"
+fi
+
 cmake -S . -B build -G Ninja \
   ${CMAKE_ARGS:-} \
   -DCMAKE_INSTALL_PREFIX="${PREFIX}" \
